@@ -1,0 +1,40 @@
+name: release
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.26"
+
+      - name: Validate tag matches module version
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          PROJECT_VERSION=$(grep -oE '## 0\.[0-9]+\.[0-9]+' CHANGELOG.md | head -n1 | awk '{print $2}')
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          if [[ "$PROJECT_VERSION" != "$TAG_VERSION" ]]; then
+            echo "Tag version ($TAG_VERSION) does not match CHANGELOG version ($PROJECT_VERSION)."
+            exit 1
+          fi
+
+      - name: Test
+        run: go test ./...
+
+      - name: Build release metadata
+        run: go list -m
